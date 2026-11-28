@@ -12,6 +12,13 @@ function mkp_envia_errores(?string $c = null, int $code = 0, $msg = ''): array {
     return $e;
 }
 
+/* "FedEx" + "FedEx Nacional Económico" -> "FedEx Nacional Económico"; "Estafeta" + "Terrestre" -> "Estafeta · Terrestre" */
+function mkp_desc_tarifa(string $carrier, string $serv): string {
+    $carrier = ucfirst(trim($carrier)); $serv = trim($serv);
+    if ($serv === '') return $carrier;
+    return stripos($serv, $carrier) === 0 ? $serv : $carrier . ' · ' . $serv;
+}
+
 function mkp_cp_info(string $cp): array {
     $r = mkp_http('GET', 'https://geocodes.envia.com/zipcode/MX/' . rawurlencode($cp), ['Accept: application/json']);
     $d = is_array($r['json']) ? ($r['json'][0] ?? $r['json']) : [];
@@ -60,11 +67,13 @@ function mkp_cotizar(string $cp, int $piezas, float $valor, ?string $soloCarrier
             if (!is_array($d) || !isset($d['totalPrice'])) continue;
             $dias = (string) ($d['deliveryEstimate'] ?? '');
             $rates[] = ['id' => $c . '|' . ($d['service'] ?? ''), 'carrier' => (string) $c, 'service' => (string) ($d['service'] ?? ''),
-                'desc' => trim(ucfirst((string) ($d['carrierDescription'] ?? $c)) . ' · ' . (string) ($d['serviceDescription'] ?? $d['service'] ?? '')),
+                'desc' => mkp_desc_tarifa((string) ($d['carrierDescription'] ?? $c), (string) ($d['serviceDescription'] ?? $d['service'] ?? '')),
                 'precio' => round((float) $d['totalPrice'], 2), 'dias' => $dias];
         }
     }
     usort($rates, fn($a, $b) => $a['precio'] <=> $b['precio']);
+    /* Envia a veces repite el mismo servicio con otro precio: se deja solo el más barato de cada uno. */
+    $vistos = []; $rates = array_values(array_filter($rates, function ($x) use (&$vistos) { $k = strtolower($x['desc']); if (isset($vistos[$k])) return false; $vistos[$k] = 1; return true; }));
     /* Envío gratis a partir de cierto monto: la opción más barata queda en $0 (MekaMono absorbe ese costo). */
     $gratis = (float) mkp_c('envio_gratis_desde', 0);
     if ($rates && $gratis > 0 && $valor >= $gratis) { $rates[0]['precio'] = 0.0; $rates[0]['desc'] .= ' · Envío gratis'; }
