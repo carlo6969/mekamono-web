@@ -38,8 +38,11 @@ if ($entrega === 'envio') {
     $items[] = ['id' => 'envio', 'title' => 'Envío ' . $envio['desc'], 'quantity' => 1, 'unit_price' => $envio['precio'], 'currency_id' => 'MXN'];
 }
 
+/* URL de la tienda: la del dominio desde el que se compra (si la config apunta a otro dominio, p. ej. el demo, se ignora). */
+$host = strtolower(preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
 $site = (string) mkp_c('sitio_url', '');
-if ($site === '') $site = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'apareceweb.com') . rtrim(dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/demos/mekamono/pagos/x.php')), '/') . '/';
+if ($site === '' || strtolower((string) parse_url($site, PHP_URL_HOST)) !== preg_replace('/:\d+$/', '', $host))
+    $site = 'https://' . $host . rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/pagos/x.php'))), '/') . '/';
 $pref = [
     'items' => $items,
     'payer' => ['name' => $nombre],

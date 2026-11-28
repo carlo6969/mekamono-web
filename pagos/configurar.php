@@ -18,8 +18,18 @@ function cfg_ruta(): ?string {
     $d = dirname(__DIR__);
     while (($p = dirname($d)) !== $d) { if (basename($d) === 'public_html') { $r[] = $p . '/mekamono-panel.config.php'; break; } $d = $p; }
     $r[] = dirname(__DIR__, 2) . '/mekamono-privado/mekamono-panel.config.php';
+    /* Config del demo anterior (apareceweb.com/demos), para migrarla al dominio nuevo con un clic */
+    $d = __DIR__;
+    while (($p = dirname($d)) !== $d) { if (basename($p) === 'domains') { $r[] = $p . '/apareceweb.com/public_html/demos/mekamono-privado/mekamono-panel.config.php'; break; } $d = $p; }
     foreach ($r as $x) if (is_file($x)) return $x;
     return null;
+}
+/* Dónde guardar: junto a public_html del dominio actual (no es pública); si no se puede, donde ya está. */
+function cfg_destino(string $actual): string {
+    if (getenv('MK_PANEL_CONFIG')) return $actual;
+    $d = __DIR__;
+    while (($p = dirname($d)) !== $d) { if (basename($d) === 'public_html') { return is_writable($p) ? $p . '/mekamono-panel.config.php' : $actual; } $d = $p; }
+    return $actual;
 }
 function cfg_mask(string $t): string { return $t === '' ? 'sin configurar' : substr($t, 0, 8) . '…' . substr($t, -4); }
 
@@ -58,9 +68,10 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
         $cfg['paquete'] = ['largo' => max(1, (float) $t('p_largo')), 'ancho' => max(1, (float) $t('p_ancho')), 'alto' => max(1, (float) $t('p_alto')),
             'peso_base' => max(0.1, (float) $t('p_peso')), 'peso_por_pieza' => max(0, (float) $t('p_pieza'))];
         $cfg['envio_gratis_desde'] = max(0, (float) $t('envio_gratis_desde'));
-        if (!isset($cfg['sitio_url'])) $cfg['sitio_url'] = 'https://apareceweb.com/demos/mekamono/';
+        $cfg['sitio_url'] = 'https://' . preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')) . rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/pagos/x.php'))), '/') . '/';
+        $destino = cfg_destino($ruta);
         $txt = "<?php\n/* Configuración privada del panel MekaMono. No se publica en Git. */\nreturn " . var_export($cfg, true) . ";\n";
-        if (@file_put_contents($ruta, $txt, LOCK_EX) !== false) { @chmod($ruta, 0640); if (function_exists('opcache_invalidate')) @opcache_invalidate($ruta, true); header('Location: configurar.php?guardado=1'); exit; }
+        if (@file_put_contents($destino, $txt, LOCK_EX) !== false) { @chmod($destino, 0640); if (function_exists('opcache_invalidate')) @opcache_invalidate($destino, true); header('Location: configurar.php?guardado=1'); exit; }
         else $msg = 'No se pudo escribir el archivo de configuración.';
     }
 }
