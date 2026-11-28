@@ -11,7 +11,7 @@ return [
     'pass'   => 'CONTRASEÑA',
     'clave_instalacion' => 'una-clave-para-poder-usar-instalar.php',
     // Opcionales
-    // 'dir_subidas' => '/home/<usuario>/domains/<dominio>/public_html/demos/mekamono-subidas',
+    // 'dir_subidas' => '/home/<usuario>/domains/<dominio>/public_html/subidas',   // por defecto: <sitio>/subidas
     // 'origenes' => ['https://apareceweb.com'],         // dominios que pueden mandar pedidos
     // 'callmebot_apikey' => '', 'callmebot_phone' => '525659206025', 'notificar_email' => '',
 ];

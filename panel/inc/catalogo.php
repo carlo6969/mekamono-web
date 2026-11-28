@@ -11,7 +11,7 @@ function mk_catalogo(): array {
     $out = [];
     foreach ($ps as $p) {
         if (empty($por[$p['id']])) continue;
-        $fotos = array_map(fn($f) => str_starts_with($f, 'sub:') ? '../mekamono-subidas/' . substr($f, 4) : 'img/productos/' . $f, json_decode($p['fotos'] ?: '[]', true) ?: []);
+        $fotos = array_map(fn($f) => str_starts_with($f, 'sub:') ? 'subidas/' . substr($f, 4) : 'img/productos/' . $f, json_decode($p['fotos'] ?: '[]', true) ?: []);
         if (!$fotos) continue;   // la web necesita al menos una foto
         $ops = json_decode($p['opciones'] ?: '[]', true) ?: [];
         $v = array_map(function ($x) use ($ops) {

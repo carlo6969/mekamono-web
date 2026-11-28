@@ -12,7 +12,7 @@ declare(strict_types=1);
 date_default_timezone_set('America/Mexico_City');
 
 const MK_MAX_USUARIOS = 8;          // Plan Negocio: hasta 8 usuarios
-const MK_VERSION = '1.1';
+const MK_VERSION = '1.2';
 
 function mk_config(): array {
     static $cfg = null;
@@ -28,6 +28,13 @@ function mk_config(): array {
     // Alternativa en Hostinger cuando no se puede escribir fuera de public_html:
     // public_html/demos/mekamono-privado/ (carpeta hermana, bloqueada con .htaccess y fuera del clon de Git).
     $rutas[] = dirname(__DIR__, 3) . '/mekamono-privado/mekamono-panel.config.php';
+    // Migración del demo (apareceweb.com/demos/mekamono) al dominio propio: si el dominio nuevo aún no
+    // tiene su archivo, se usa el del demo para no volver a capturar la base de datos.
+    $d = __DIR__;
+    while (($p = dirname($d)) !== $d) {
+        if (basename($p) === 'domains') { $rutas[] = $p . '/apareceweb.com/public_html/demos/mekamono-privado/mekamono-panel.config.php'; break; }
+        $d = $p;
+    }
     foreach ($rutas as $r) {
         if ($r && is_file($r)) { $cfg = require $r; return $cfg; }
     }

@@ -16,7 +16,7 @@ const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', '
 const fF = s => { if (!s) return ''; const [d, t] = String(s).split(' '); const [y, m, dd] = d.split('-'); return dd + '/' + m + '/' + y.slice(2) + (t ? ' ' + t.slice(0, 5) : ''); };
 const fD = s => { const d = new Date(s + 'T12:00:00'); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
 const nomMes = ym => { const [y, m] = ym.split('-'); return MESES[+m - 1] + ' ' + y; };
-const foto = f => !f ? '' : f.startsWith('sub:') ? '../../mekamono-subidas/' + f.slice(4) + '.webp' : MK.img + f + '.webp';
+const foto = f => !f ? '' : f.startsWith('sub:') ? '../subidas/' + f.slice(4) + '.webp' : MK.img + f + '.webp';
 const tel10 = t => String(t || '').replace(/\D/g, '').slice(-10);
 const waLink = (t, msg) => 'https://wa.me/52' + tel10(t) + (msg ? '?text=' + encodeURIComponent(msg) : '');
 const primer = n => String(n || '').split(' ')[0];
