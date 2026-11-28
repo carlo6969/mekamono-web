@@ -26,4 +26,6 @@ PHP + MySQL en el mismo hosting de Hostinger. Se abre en `https://apareceweb.com
 ## Endpoints para la web (POST JSON)
 `api/pedido.php`, `api/carrito.php`, `api/cita.php`; `api/catalogo.php` (GET, JavaScript). Para el módulo de pagos: `inc/catalogo.php` (`mk_catalogo()`) e `inc/pagos.php` (`mk_pedido_pagado()`). Avisos: `inc/notificar.php` (en pausa).
 
-Fotos subidas desde el panel: `public_html/demos/mekamono-subidas/` (fuera de la carpeta que se publica desde Git).
+Fotos subidas desde el panel: carpeta `subidas/` en la raíz del sitio. Está en `.gitignore`, así que `git pull` no la toca; el panel la crea con un `.htaccess` que bloquea archivos ejecutables.
+
+Configuración en el dominio propio: el panel busca primero `domains/<dominio>/mekamono-panel.config.php` y, si no existe, usa el del demo (`domains/apareceweb.com/public_html/demos/mekamono-privado/`), así que la migración no pide capturar la base otra vez.

@@ -14,9 +14,13 @@ function faltantes(int $lim = 50): array {
         WHERE p.activo=1 AND v.activo=1 AND v.existencia<=v.minimo ORDER BY v.existencia, p.nombre LIMIT ' . $lim);
 }
 
-/* Carpeta para fotos subidas desde el panel: fuera de la carpeta que se publica desde Git. */
+/* Carpeta para fotos subidas desde el panel: <sitio>/subidas/ (ignorada en .gitignore, git pull no la toca). */
 function dir_subidas(): string {
     $c = mk_config();
-    if (!empty($c['dir_subidas'])) return rtrim($c['dir_subidas'], '/');
-    return dirname(__DIR__, 3) . '/mekamono-subidas';   // public_html/demos/mekamono-subidas
+    $dir = !empty($c['dir_subidas']) ? rtrim($c['dir_subidas'], '/') : dirname(__DIR__, 2) . '/subidas';
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    // Solo imágenes: nada ejecutable dentro de la carpeta de fotos.
+    if (is_dir($dir) && !is_file($dir . '/.htaccess'))
+        @file_put_contents($dir . '/.htaccess', "Options -Indexes\n<FilesMatch \"\\.(?i:php\\d?|phtml|phar|cgi|pl|py|sh)$\">\n  Require all denied\n</FilesMatch>\n");
+    return $dir;
 }
