@@ -4,6 +4,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/inventario.php';
+require_once __DIR__ . '/correos.php';
 
 function mk_pedido_pagado(string $sid, array $pago): void {
     if ($sid === '' || ($pago['estado'] ?? '') !== 'approved') return;
@@ -21,4 +22,5 @@ function mk_pedido_pagado(string $sid, array $pago): void {
     q("UPDATE ventas SET pagado=?, estado=?, inventario_aplicado=1, entrega=CASE WHEN entrega='pendiente' THEN 'en_produccion' ELSE entrega END, notas=? WHERE id=?",
         [$pagado, $pagado >= (float) $v['total'] - 0.009 ? 'pagada' : 'pendiente', trim($v['notas'] . ($v['estado'] === 'cancelada' ? "\nReactivado: el pago llegó después de cancelarse." : '') . "\nPagado con Mercado Pago (" . ($pago['metodo'] ?? 'tarjeta') . ', operación ' . ($pago['id'] ?? '') . ')'), $v['id']]);
     mk_db()->commit();
+    mk_correo_venta((int) $v['id'], 'confirmado');   // una sola vez por pedido (se anota en ventas.correos)
 }

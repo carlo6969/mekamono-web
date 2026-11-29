@@ -12,7 +12,7 @@ declare(strict_types=1);
 date_default_timezone_set('America/Mexico_City');
 
 const MK_MAX_USUARIOS = 8;          // Plan Negocio: hasta 8 usuarios
-const MK_VERSION = '1.2';
+const MK_VERSION = '1.3';
 
 function mk_config(): array {
     static $cfg = null;
@@ -56,7 +56,21 @@ function mk_db(): PDO {
         $pdo = new PDO($dsn, $c['user'], $c['pass'], $op);
         $pdo->exec("SET time_zone='-06:00'");
     }
+    mk_migrar($pdo);
     return $pdo;
+}
+
+/* Cambios de estructura para bases ya instaladas. Se aplican solos, una vez. */
+const MK_SCHEMA_V = 2;
+function mk_migrar(PDO $pdo): void {
+    try { $v = (int) $pdo->query("SELECT valor FROM ajustes WHERE clave='schema_v'")->fetchColumn(); } catch (Throwable $e) { return; }   // aún no instalado
+    if ($v >= MK_SCHEMA_V) return;
+    $alter = [
+        2 => ['ALTER TABLE ventas ADD COLUMN email VARCHAR(160) NULL', 'ALTER TABLE ventas ADD COLUMN paqueteria VARCHAR(40) NULL',
+              'ALTER TABLE ventas ADD COLUMN guia VARCHAR(80) NULL', 'ALTER TABLE ventas ADD COLUMN correos VARCHAR(80) NULL'],
+    ];
+    foreach ($alter as $n => $sqls) if ($n > $v) foreach ($sqls as $s) { try { $pdo->exec($s); } catch (Throwable $e) { /* ya existe */ } }
+    try { $pdo->prepare("DELETE FROM ajustes WHERE clave='schema_v'")->execute(); $pdo->prepare("INSERT INTO ajustes (clave,valor) VALUES ('schema_v',?)")->execute([(string) MK_SCHEMA_V]); } catch (Throwable $e) {}
 }
 
 function mk_driver(): string { return (mk_config()['driver'] ?? 'mysql') === 'sqlite' ? 'sqlite' : 'mysql'; }

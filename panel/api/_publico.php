@@ -36,12 +36,17 @@ function variante_web($pid, string $opts): ?array {
     return count($vs) === 1 ? $vs[0] + ['pn' => $p['nombre']] : null;
 }
 
-function cliente_web(string $nombre, string $tel): ?int {
+function cliente_web(string $nombre, string $tel, string $email = ''): ?int {
     $tel = tel_limpio($tel);
-    if ($tel && ($c = val('SELECT id FROM clientes WHERE telefono=?', [$tel]))) {
+    $email = filter_var(strtolower(trim($email)), FILTER_VALIDATE_EMAIL) ?: '';
+    $c = $tel ? val('SELECT id FROM clientes WHERE telefono=?', [$tel]) : null;
+    if (!$c && $email) $c = val('SELECT id FROM clientes WHERE email=?', [$email]);
+    if ($c) {
         if ($nombre) q("UPDATE clientes SET nombre=? WHERE id=? AND (nombre='' OR nombre='Cliente web')", [$nombre, $c]);
+        if ($email) q('UPDATE clientes SET email=? WHERE id=?', [$email, $c]);
+        if ($tel) q("UPDATE clientes SET telefono=? WHERE id=? AND (telefono IS NULL OR telefono='')", [$tel, $c]);
         return (int) $c;
     }
-    if (!$tel) return null;
-    return insert('clientes', ['nombre' => $nombre ?: 'Cliente web', 'telefono' => $tel, 'notas' => '', 'origen' => 'web', 'creado' => ahora()]);
+    if (!$tel && !$email) return null;
+    return insert('clientes', ['nombre' => $nombre ?: 'Cliente web', 'telefono' => $tel ?: null, 'email' => $email ?: null, 'notas' => '', 'origen' => 'web', 'creado' => ahora()]);
 }

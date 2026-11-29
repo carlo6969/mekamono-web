@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/inc/db.php';
 require __DIR__ . '/inc/inventario.php';
+require __DIR__ . '/inc/correos.php';
 mk_errores(true);
 
 $u = usuario();
@@ -250,6 +251,15 @@ case 'venta_actualizar':  // estado de entrega, notas, datos de cliente
     foreach (['entrega' => 20, 'notas' => 1000, 'envio' => 20] as $k => $l) if (isset($b[$k])) $d[$k] = txt($b[$k], $l);
     update('ventas', $id, $d);
     json_out(['ok' => true]);
+
+case 'venta_enviar':     // pedido entregado a la paquetería: guarda guía y avisa al cliente por correo
+    $v = row('SELECT * FROM ventas WHERE id=?', [(int) ($b['id'] ?? 0)]);
+    if (!$v || $v['estado'] === 'cancelada') fail('No se puede marcar como enviado');
+    $paq = txt($b['paqueteria'] ?? '', 40); $guia = txt($b['guia'] ?? '', 80);
+    if ($paq === '' || $guia === '') fail('Escribe la paquetería y el número de guía');
+    update('ventas', (int) $v['id'], ['entrega' => 'enviado', 'paqueteria' => $paq, 'guia' => $guia]);
+    $correo = !empty($b['correo']) ? mk_correo_venta((int) $v['id'], 'enviado', true) : null;
+    json_out(['ok' => true, 'correo' => $correo, 'email' => $v['email']]);
 
 case 'venta_cancelar':
     $v = row('SELECT * FROM ventas WHERE id=?', [(int) ($b['id'] ?? 0)]);
