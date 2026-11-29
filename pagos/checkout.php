@@ -14,9 +14,11 @@ if ($token === '') mkp_json(['ok' => false, 'error' => 'pagos_no_configurados'])
 $sid = preg_replace('/[^a-z0-9]/i', '', (string) ($in['sid'] ?? '')) ?: bin2hex(random_bytes(6));
 $nombre = mkp_str($in['nombre'] ?? '', 80);
 $wa = preg_replace('/\D/', '', (string) ($in['whatsapp'] ?? ''));
+$email = strtolower(mkp_str($in['email'] ?? '', 120));
 $entrega = ($in['entrega'] ?? '') === 'envio' ? 'envio' : 'tienda';
 $dir = mkp_str($in['direccion'] ?? '', 240);
 if ($nombre === '') mkp_json(['ok' => false, 'error' => 'nombre'], 400);
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) mkp_json(['ok' => false, 'error' => 'email'], 400);
 
 [$lines, $sub, $pz] = mkp_carrito((array) ($in['items'] ?? []));
 $items = [];
@@ -45,13 +47,13 @@ if ($site === '' || strtolower((string) parse_url($site, PHP_URL_HOST)) !== preg
     $site = 'https://' . $host . rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/pagos/x.php'))), '/') . '/';
 $pref = [
     'items' => $items,
-    'payer' => ['name' => $nombre],
+    'payer' => ['name' => $nombre, 'email' => $email],
     'external_reference' => $sid,
     'notification_url' => $site . 'pagos/webhook.php',
     'back_urls' => ['success' => $site . '?pago=ok', 'failure' => $site . '?pago=error', 'pending' => $site . '?pago=pendiente'],
     'auto_return' => 'approved',
     'statement_descriptor' => 'MEKAMONO',
-    'metadata' => ['sid' => $sid, 'nombre' => $nombre, 'whatsapp' => $wa, 'entrega' => $entrega, 'cp' => $cp, 'direccion' => $dir, 'envio' => $envio ? $envio['id'] : ''],
+    'metadata' => ['sid' => $sid, 'nombre' => $nombre, 'email' => $email, 'whatsapp' => $wa, 'entrega' => $entrega, 'cp' => $cp, 'direccion' => $dir, 'envio' => $envio ? $envio['id'] : ''],
 ];
 $r = mkp_http('POST', 'https://api.mercadopago.com/checkout/preferences',
     ['Content-Type: application/json', 'Authorization: Bearer ' . $token, 'X-Idempotency-Key: ' . $sid . '-' . md5(json_encode($items))], $pref);

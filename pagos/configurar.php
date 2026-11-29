@@ -7,6 +7,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../panel/inc/db.php';
 require_once __DIR__ . '/inc/envia.php';
+require_once __DIR__ . '/inc/correo.php';
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store');
 header('X-Frame-Options: DENY');
@@ -56,8 +57,14 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['accion'])) {
     if (!hash_equals(csrf(), (string) ($_POST['csrf'] ?? ''))) { $msg = 'La sesión expiró, recarga la página.'; }
     elseif ($_POST['accion'] === 'guardar') {
         $t = fn($k) => trim((string) ($_POST[$k] ?? ''));
-        foreach (['mp_access_token', 'mp_webhook_secret', 'envia_api_key'] as $k) if ($t($k) !== '') $cfg[$k] = preg_replace('/\s+/', '', $t($k));
-        foreach (['mp_access_token', 'mp_webhook_secret', 'envia_api_key'] as $k) if (!empty($_POST['borrar_' . $k])) $cfg[$k] = '';
+        foreach (['mp_access_token', 'mp_webhook_secret', 'envia_api_key', 'smtp_pass'] as $k) if ($t($k) !== '') $cfg[$k] = preg_replace('/\s+/', '', $t($k));
+        $mail = strtolower($t('correo_tienda'));
+        if (filter_var($mail, FILTER_VALIDATE_EMAIL)) {
+            $cfg['correo_copia'] = $mail; $cfg['correo_responder'] = $mail;
+            if (str_ends_with($mail, '@gmail.com')) { $cfg['smtp_host'] = 'smtp.gmail.com'; $cfg['smtp_port'] = 465; $cfg['smtp_user'] = $mail; $cfg['correo_remitente'] = $mail; }
+        }
+        $cfg['correo_nombre'] = 'MEKAMONO';
+        foreach (['mp_access_token', 'mp_webhook_secret', 'envia_api_key', 'smtp_pass'] as $k) if (!empty($_POST['borrar_' . $k])) $cfg[$k] = '';
         $cfg['envia_env'] = $t('envia_env') === 'sandbox' ? 'sandbox' : 'production';
         $car = array_values(array_intersect((array) ($_POST['carriers'] ?? []), ['estafeta', 'fedex', 'dhl', 'paquetexpress', 'redpack', 'ups', '99minutos', 'jtexpress']));
         $cfg['envia_carriers'] = $car ?: ['estafeta', 'fedex', 'dhl'];
@@ -95,6 +102,13 @@ if ($ok && isset($_GET['guardado'])) {
                 $res[] = ['Envia.com', true, 'Cotización de prueba a CDMX (CP 06000, 1 pieza):<br>' . implode('<br>', $l)];
             } else $res[] = ['Envia.com', false, 'No devolvió tarifas. ' . cfg_h(implode(' · ', array_map(fn($k, $v) => "$k: $v", array_keys(mkp_envia_errores()), mkp_envia_errores())))];
             foreach (mkp_envia_errores() as $k => $v) if ($cot['tarifas']) $res[] = ['Envia · ' . cfg_h($k), false, 'Sin tarifa: ' . cfg_h($v)];
+        }
+        $mt = (string) ($cfg['correo_copia'] ?? '');
+        if ($mt === '') $res[] = ['Correos', false, 'Falta el correo de la tienda.'];
+        elseif (empty($cfg['smtp_pass'])) $res[] = ['Correos', false, 'Falta la contraseña de aplicación de Gmail. Sin ella los correos salen desde el servidor y pueden caer en spam.'];
+        else {
+            $ok = mkp_smtp((string) $cfg['smtp_user'], [$mt], "From: MEKAMONO <" . $cfg['smtp_user'] . ">\r\nTo: <$mt>\r\nSubject: Prueba de correos de la tienda\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nSi lees esto, los correos de pedidos de la tienda ya funcionan.");
+            $res[] = ['Correos', $ok, $ok ? 'Se envió un correo de prueba a ' . cfg_h($mt) . '. Revisa la bandeja.' : 'Gmail no aceptó el correo o la contraseña de aplicación. Revisa que sea una contraseña de aplicación de 16 letras.'];
         }
     }
 }
@@ -137,6 +151,11 @@ legend{font-weight:700;padding:0 6px}.chips{display:flex;flex-wrap:wrap;gap:8px}
 <?php foreach (['estafeta' => 'Estafeta', 'fedex' => 'FedEx', 'dhl' => 'DHL', 'paquetexpress' => 'Paquetexpress', 'redpack' => 'Redpack', 'ups' => 'UPS', '99minutos' => '99 Minutos', 'jtexpress' => 'J&T Express'] as $k => $v): ?>
 <label><input type="checkbox" name="carriers[]" value="<?= $k ?>"<?= in_array($k, $car, true) ? ' checked' : '' ?>> <?= $v ?></label>
 <?php endforeach; ?></div></div>
+</fieldset>
+
+<fieldset><legend>Correos a clientes</legend>
+<label>Correo de la tienda (remitente y copia de cada pedido)<input name="correo_tienda" type="email" value="<?= cfg_h($cfg['correo_copia'] ?? 'mekamono.mx@gmail.com') ?>"></label>
+<label>Contraseña de aplicación de Gmail <span class="peque">Actual: <?= cfg_h(empty($cfg['smtp_pass']) ? 'sin configurar' : 'guardada') ?> · Google → Seguridad → Contraseñas de aplicaciones (16 letras)</span><input name="smtp_pass" type="password" autocomplete="new-password" spellcheck="false"></label>
 </fieldset>
 
 <fieldset><legend>Origen de los paquetes</legend>
