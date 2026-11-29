@@ -10,8 +10,11 @@ mk_liberar_vencidos();
 $items = is_array($b['items'] ?? null) ? array_slice($b['items'], 0, 50) : [];
 if (!$items) fail('Pedido vacío');
 $nombre = t($b['nombre'] ?? '', 160); $tel = tel_limpio(t($b['whatsapp'] ?? '', 20));
-$email = filter_var(strtolower(t($b['email'] ?? '', 160)), FILTER_VALIDATE_EMAIL) ?: '';
-if (!$email) fail('Escribe un correo válido para enviarte la confirmación');
+// Correo obligatorio en el carrito; en las cotizaciones del Lab es opcional (si viene, debe ser válido).
+$email_raw = strtolower(t($b['email'] ?? '', 160));
+$email = filter_var($email_raw, FILTER_VALIDATE_EMAIL) ?: '';
+$es_lab = ($b['origen'] ?? '') === 'lab';
+if (!$email && ($email_raw !== '' || !$es_lab)) fail('Escribe un correo válido para enviarte la confirmación');
 mk_db()->beginTransaction();
 $cid = cliente_web($nombre, $tel, $email);
 $sub = 0; $lineas = [];
@@ -36,7 +39,7 @@ if ($entrega === 'envio' && is_array($b['envio'] ?? null) && (float) ($b['envio'
 $tarjeta = ($b['metodo'] ?? '') === 'mercadopago';
 $folio = folio('V', 'ventas');
 $origen = ($b['origen'] ?? '') === 'lab' ? 'Mekamono Lab' : 'carrito';
-$vid = insert('ventas', ['folio' => $folio, 'fecha' => ahora(), 'cliente_id' => $cid, 'nombre' => $nombre ?: null, 'telefono' => $tel ?: null, 'email' => $email, 'usuario_id' => null,
+$vid = insert('ventas', ['folio' => $folio, 'fecha' => ahora(), 'cliente_id' => $cid, 'nombre' => $nombre ?: null, 'telefono' => $tel ?: null, 'email' => $email ?: null, 'usuario_id' => null,
     'canal' => 'web', 'estado' => 'pedido', 'entrega' => 'pendiente', 'envio' => $entrega, 'cp' => t($b['cp'] ?? '', 10) ?: null,
     'subtotal' => round($sub, 2), 'descuento' => 0, 'total' => round($sub, 2), 'pagado' => 0, 'costo' => 0,
     'notas' => trim('Desde la web (' . $origen . ')' . ($tarjeta ? ' · esperando pago con tarjeta (Mercado Pago)' : ' · por WhatsApp')
@@ -49,5 +52,5 @@ if (!empty($b['sid'])) q("UPDATE carritos SET estado='recuperado', actualizado=?
 mk_db()->commit();
 mk_notificar('pedido', ['folio' => $folio, 'nombre' => $nombre, 'telefono' => $tel, 'total' => round($sub, 2), 'entrega' => $entrega, 'items' => $lineas]);
 // Pedido por WhatsApp: correo "recibimos tu pedido". Con tarjeta, el correo sale cuando Mercado Pago aprueba el pago.
-$correo = $tarjeta ? null : mk_correo_venta($vid, 'recibido');
+$correo = ($tarjeta || !$email) ? null : mk_correo_venta($vid, 'recibido');
 json_out(['ok' => true, 'folio' => $folio, 'correo' => $correo]);
