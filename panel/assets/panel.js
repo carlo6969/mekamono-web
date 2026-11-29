@@ -356,20 +356,55 @@ async function verVenta(id, despues) {
   const debe = +x.total - +x.pagado;
   const m = modal({ titulo: 'Venta ' + x.folio, ancho: true, cuerpo:
     '<div class="fila">' + estTg(x.estado) + (x.canal === 'web' ? tg('Pedido web' + (x.envio ? ' · ' + (x.envio === 'envio' ? 'Envío CP ' + (x.cp || '?') : 'Recoge en tienda') : ''), 'oro') : '') + '<span class="muted">' + fF(x.fecha) + (x.vendedor ? ' · ' + h(x.vendedor) : '') + '</span></div>' +
-    '<div class="fila"><div class="flex"><b>' + h(x.nombre || 'Venta de mostrador') + '</b>' + (x.telefono ? '<br><span class="muted">' + h(x.telefono) + '</span>' : '') + '</div>' + (x.telefono ? '<a class="btn mini verde" target="_blank" rel="noopener" href="' + waLink(x.telefono, x.estado === 'pedido' ? 'Hola ' + primer(x.nombre) + ', recibimos tu pedido ' + x.folio + ' en MEKAMONO 🐵 Total ' + $m(x.total) + '. Te confirmo existencias y forma de pago:' : textoTicket(x)) + '">WhatsApp</a>' : '') + '</div>' +
+    '<div class="fila"><div class="flex"><b>' + h(x.nombre || 'Venta de mostrador') + '</b>' + (x.telefono ? '<br><span class="muted">' + h(x.telefono) + '</span>' : '') + (x.email ? '<br><a class="muted" href="mailto:' + h(x.email) + '">' + h(x.email) + '</a>' : '') + '</div>' + (x.telefono ? '<a class="btn mini verde" target="_blank" rel="noopener" href="' + waLink(x.telefono, x.estado === 'pedido' ? 'Hola ' + primer(x.nombre) + ', recibimos tu pedido ' + x.folio + ' en MEKAMONO 🐵 Total ' + $m(x.total) + '. Te confirmo existencias y forma de pago:' : textoTicket(x)) + '">WhatsApp</a>' : '') + '</div>' +
     '<div class="tw"><table class="t"><thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Precio</th><th class="num">Importe</th></tr></thead><tbody>' + x.items.map(i => '<tr><td>' + h(i.descripcion) + (i.grabado ? '<br><small class="muted">Grabado: ' + h(i.grabado) + '</small>' : '') + (!i.variante_id && x.canal === 'web' ? '<br><small style="color:var(--wa)">No ligado a inventario</small>' : '') + '</td><td class="num">' + i.cantidad + '</td><td class="num">' + $m(i.precio) + '</td><td class="num">' + $m(i.cantidad * i.precio) + '</td></tr>').join('') +
     '</tbody><tfoot>' + (+x.descuento ? '<tr><td colspan="3">Descuento</td><td class="num">-' + $m(x.descuento) + '</td></tr>' : '') + '<tr><td colspan="3">Total</td><td class="num">' + $m(x.total) + '</td></tr></tfoot></table></div>' +
     '<h3>Pagos</h3>' + (x.pagos.length ? '<div class="lista">' + x.pagos.map(p => '<div><div class="flex"><b>' + $m(p.monto) + '</b> · ' + (METODOS[p.metodo] || p.metodo) + '<small>' + fF(p.fecha) + ' · ' + h(p.usuario || '') + '</small></div></div>').join('') + '</div>' : '<p class="muted" style="margin:0">Sin pagos registrados.</p>') +
     (debe > 0.009 && x.estado !== 'cancelada' ? '<div class="card" style="background:#fbfaf6"><div class="fila"><b class="flex">Saldo: ' + $m(debe) + '</b></div><div class="f3" style="margin-top:8px"><label>Monto<input type="number" step="0.01" min="0" value="' + debe.toFixed(2) + '" name="monto"></label><label>Método<select name="metodo">' + opt(METODOS, 'efectivo') + '</select></label><label>&nbsp;<button class="btn primario" data-pago>Registrar pago</button></label></div></div>' : '') +
     (x.estado !== 'cancelada' ? '<label>Estado de entrega<select data-ent>' + opt(x.estado === 'pedido' ? { pendiente: 'Por confirmar', en_produccion: 'En grabado / producción', listo: 'Listo para recoger', enviado: 'Enviado', entregado: 'Entregado' } : { en_produccion: 'En grabado / producción', listo: 'Listo para recoger', enviado: 'Enviado', entregado: 'Entregado' }, x.entrega) + '</select></label>' : '') +
+    (x.guia ? '<div class="alerta ok">Enviado por <b>' + h(x.paqueteria) + '</b> · guía <b>' + h(x.guia) + '</b></div>' : '') +
     (x.notas ? '<p class="muted peque" style="white-space:pre-line;margin:0">' + h(x.notas) + '</p>' : ''),
     pie: (x.estado !== 'cancelada' ? '<button class="btn peligro izq" data-cancel>Cancelar venta</button>' : '') + '<button class="btn" data-imp>Imprimir ticket</button>' + (x.estado === 'pedido' ? '<button class="btn primario" data-conf>Confirmar pedido</button>' : '<button class="btn primario" data-x>Listo</button>') });
   const fin = () => { m.cerrar(); despues && despues(); };
   $('[data-imp]', m).onclick = () => imprimir(htmlTicket(x));
   const pg = $('[data-pago]', m); if (pg) pg.onclick = async () => { const f = form(m); await api('pago_agregar', { venta_id: x.id, monto: +f.monto, metodo: f.metodo }); toast('Pago registrado'); fin(); };
-  const en = $('[data-ent]', m); if (en) en.onchange = async () => { await api('venta_actualizar', { id: x.id, entrega: en.value }); toast('Entrega actualizada'); despues && despues(); };
+  const en = $('[data-ent]', m); if (en) en.onchange = async () => {
+    if (en.value === 'enviado' && x.canal === 'web') {
+      const r = await pedirGuia(x);
+      if (!r) { en.value = x.entrega; return; }
+      x.entrega = 'enviado';
+      toast(r.correo === true ? 'Marcado como enviado. Le mandamos la guía a ' + (r.email || 'su correo') : r.correo === false ? 'Marcado como enviado, pero el correo no salió. Revisa el correo en Pagos y envíos o avísale por WhatsApp.' : 'Marcado como enviado', r.correo === false ? 1 : 0);
+      despues && despues(); return;
+    }
+    await api('venta_actualizar', { id: x.id, entrega: en.value }); x.entrega = en.value; toast('Entrega actualizada'); despues && despues();
+  };
   const cf = $('[data-conf]', m); if (cf) cf.onclick = async () => { await api('venta_confirmar', { id: x.id, entrega: en && en.value !== 'pendiente' ? en.value : 'en_produccion' }); CAT = null; toast('Pedido confirmado; inventario actualizado'); fin(); };
   const cc = $('[data-cancel]', m); if (cc) cc.onclick = async () => { if (!await confirmar('¿Cancelar la venta ' + x.folio + '? Las piezas regresan al inventario.', 'Cancelar venta')) return; await api('venta_cancelar', { id: x.id }); CAT = null; toast('Venta cancelada'); fin(); };
+}
+
+/* Pide paquetería y guía al marcar un pedido web como enviado. Devuelve la respuesta del servidor o null si se cancela. */
+function pedirGuia(x) {
+  const PAQ = ['Estafeta', 'FedEx', 'DHL', 'Paquetexpress', 'Otra'];
+  return new Promise(res => {
+    let hecho = false;
+    const m = modal({ titulo: 'Pedido ' + x.folio + ' enviado', cuerpo:
+      '<label>Paquetería<select name="paq">' + opt(Object.fromEntries(PAQ.map(p => [p, p])), PAQ.includes(x.paqueteria) ? x.paqueteria : (x.paqueteria ? 'Otra' : 'Estafeta')) + '</select></label>' +
+      '<label data-otra hidden>¿Cuál paquetería?<input name="otra" value="' + h(PAQ.includes(x.paqueteria) ? '' : (x.paqueteria || '')) + '"></label>' +
+      '<label>Número de guía<input name="guia" value="' + h(x.guia || '') + '" autocomplete="off"></label>' +
+      (x.email ? '<label class="chk"><input type="checkbox" name="correo" checked> Mandarle la guía por correo a ' + h(x.email) + '</label>' : '<p class="muted peque">Este pedido no tiene correo; avísale por WhatsApp.</p>'),
+      pie: '<button class="btn" data-x>Cancelar</button><button class="btn primario" data-ok>Guardar</button>' });
+    const sel = $('[name=paq]', m), otra = $('[data-otra]', m);
+    const ver = () => { otra.hidden = sel.value !== 'Otra'; }; sel.onchange = ver; ver();
+    const obs = new MutationObserver(() => { if (!document.body.contains(m)) { obs.disconnect(); if (!hecho) res(null); } });
+    obs.observe(document.body, { childList: true });
+    $('[data-ok]', m).onclick = async () => {
+      const f = form(m), paq = f.paq === 'Otra' ? (f.otra || '').trim() : f.paq, guia = (f.guia || '').trim();
+      if (!paq || !guia) { toast('Escribe la paquetería y el número de guía', 1); return; }
+      const b = $('[data-ok]', m); b.disabled = true; b.textContent = 'Guardando…';
+      try { const r = await api('venta_enviar', { id: x.id, paqueteria: paq, guia, correo: !!$('[name=correo]', m)?.checked }); hecho = true; x.paqueteria = paq; x.guia = guia; m.cerrar(); res(r); }
+      catch (e) { b.disabled = false; b.textContent = 'Guardar'; }
+    };
+  });
 }
 
 /* ================= INVENTARIO ================= */
