@@ -18,7 +18,8 @@ $email = strtolower(mkp_str($in['email'] ?? '', 120));
 $entrega = ($in['entrega'] ?? '') === 'envio' ? 'envio' : 'tienda';
 $dir = mkp_str($in['direccion'] ?? '', 240);
 if ($nombre === '') mkp_json(['ok' => false, 'error' => 'nombre'], 400);
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) mkp_json(['ok' => false, 'error' => 'email'], 400);
+/* Correo: si viene, debe ser válido. Si no viene (p. ej. el celular del cliente tiene guardada una versión vieja de la tienda) se cobra igual, sin correo de confirmación. */
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) mkp_json(['ok' => false, 'error' => 'email'], 400);
 
 [$lines, $sub, $pz] = mkp_carrito((array) ($in['items'] ?? []));
 $items = [];
@@ -47,7 +48,7 @@ if ($site === '' || strtolower((string) parse_url($site, PHP_URL_HOST)) !== preg
     $site = 'https://' . $host . rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME'] ?? '/pagos/x.php'))), '/') . '/';
 $pref = [
     'items' => $items,
-    'payer' => ['name' => $nombre, 'email' => $email],
+    'payer' => $email !== '' ? ['name' => $nombre, 'email' => $email] : ['name' => $nombre],
     'external_reference' => $sid,
     'notification_url' => $site . 'pagos/webhook.php',
     'back_urls' => ['success' => $site . '?pago=ok', 'failure' => $site . '?pago=error', 'pending' => $site . '?pago=pendiente'],
