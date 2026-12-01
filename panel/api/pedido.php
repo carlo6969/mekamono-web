@@ -10,11 +10,11 @@ mk_liberar_vencidos();
 $items = is_array($b['items'] ?? null) ? array_slice($b['items'], 0, 50) : [];
 if (!$items) fail('Pedido vacío');
 $nombre = t($b['nombre'] ?? '', 160); $tel = tel_limpio(t($b['whatsapp'] ?? '', 20));
-// Correo obligatorio en el carrito; en las cotizaciones del Lab es opcional (si viene, debe ser válido).
+// El carrito pide el correo; aquí solo se rechaza si viene mal escrito (sin correo: pedido sin confirmación por correo,
+// p. ej. celulares con una versión vieja de la tienda guardada).
 $email_raw = strtolower(t($b['email'] ?? '', 160));
 $email = filter_var($email_raw, FILTER_VALIDATE_EMAIL) ?: '';
-$es_lab = ($b['origen'] ?? '') === 'lab';
-if (!$email && ($email_raw !== '' || !$es_lab)) fail('Escribe un correo válido para enviarte la confirmación');
+if (!$email && $email_raw !== '') fail('Escribe un correo válido para enviarte la confirmación');
 mk_db()->beginTransaction();
 $cid = cliente_web($nombre, $tel, $email);
 $sub = 0; $lineas = [];
